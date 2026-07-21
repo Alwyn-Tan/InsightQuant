@@ -1,0 +1,120 @@
+services:
+  # PostgreSQL with TimescaleDB
+  postgres:
+    image: timescale/timescaledb:latest-pg15
+    container_name: insightquant_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-insightquant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insightquant}
+      POSTGRES_DB: ${POSTGRES_DB:-insightquant}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-insightquant} -d ${POSTGRES_DB:-insightquant}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis (cache + Celery broker)
+  redis:
+    image: redis:7-alpine
+    container_name: insightquant_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: .
+      dockerfile: insightquant/backend/Dockerfile
+    container_name: insightquant_backend
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-insightquant}:${POSTGRES_PASSWORD:-insightquant}@postgres:5432/${POSTGRES_DB:-insightquant}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./insightquant/backend:/app
+      - backend_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Celery Worker
+  celery-worker:
+    build:
+      context: .
+      dockerfile: insightquant/backend/Dockerfile
+    container_name: insightquant_celery_worker
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-insightquant}:${POSTGRES_PASSWORD:-insightquant}@postgres:5432/${POSTGRES_DB:-insightquant}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    volumes:
+      - ./insightquant/backend:/app
+      - backend_data:/app/data
+    depends_on:
+      - postgres
+      - redis
+    command: celery -A app.workers.celery_app worker --loglevel=info
+
+  # Celery Beat (periodic tasks)
+  celery-beat:
+    build:
+      context: .
+      dockerfile: insightquant/backend/Dockerfile
+    container_name: insightquant_celery_beat
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-insightquant}:${POSTGRES_PASSWORD:-insightquant}@postgres:5432/${POSTGRES_DB:-insightquant}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    volumes:
+      - ./insightquant/backend:/app
+      - backend_data:/app/data
+    depends_on:
+      - postgres
+      - redis
+    command: celery -A app.workers.celery_app beat --loglevel=info
+
+  # React Frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: insightquant/frontend/Dockerfile
+      target: development
+    container_name: insightquant_frontend
+    restart: unless-stopped
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./insightquant/frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    command: npm run dev -- --host 0.0.0.0
+
+volumes:
+  postgres_data:
+  backend_data:
