@@ -35,20 +35,22 @@ services:
   backend:
     build:
       context: .
-      dockerfile: insightquant/backend/Dockerfile
+      dockerfile: ./backend/Dockerfile
     container_name: insightquant_backend
     restart: unless-stopped
     environment:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-insightquant}:${POSTGRES_PASSWORD:-insightquant}@postgres:5432/${POSTGRES_DB:-insightquant}
-      - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - ENVIRONMENT=${ENVIRONMENT:-development}
+      - INSIGHTQUANT_CONFIG_ROOT=/config
+      - INSIGHTQUANT_DATA_ROOT=/data
     ports:
       - "8000:8000"
     volumes:
-      - ./insightquant/backend:/app
-      - backend_data:/app/data
+      - ./backend:/app
+      - ./configs:/config:ro
+      - ${INSIGHTQUANT_HOST_DATA_ROOT:-./data}:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,47 +62,29 @@ services:
   celery-worker:
     build:
       context: .
-      dockerfile: insightquant/backend/Dockerfile
+      dockerfile: ./backend/Dockerfile
     container_name: insightquant_celery_worker
     restart: unless-stopped
     environment:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-insightquant}:${POSTGRES_PASSWORD:-insightquant}@postgres:5432/${POSTGRES_DB:-insightquant}
-      - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - INSIGHTQUANT_CONFIG_ROOT=/config
+      - INSIGHTQUANT_DATA_ROOT=/data
     volumes:
-      - ./insightquant/backend:/app
-      - backend_data:/app/data
+      - ./backend:/app
+      - ./configs:/config:ro
+      - ${INSIGHTQUANT_HOST_DATA_ROOT:-./data}:/data
     depends_on:
       - postgres
       - redis
     command: celery -A app.workers.celery_app worker --loglevel=info
 
-  # Celery Beat (periodic tasks)
-  celery-beat:
-    build:
-      context: .
-      dockerfile: insightquant/backend/Dockerfile
-    container_name: insightquant_celery_beat
-    restart: unless-stopped
-    environment:
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-insightquant}:${POSTGRES_PASSWORD:-insightquant}@postgres:5432/${POSTGRES_DB:-insightquant}
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://redis:6379/0
-    volumes:
-      - ./insightquant/backend:/app
-      - backend_data:/app/data
-    depends_on:
-      - postgres
-      - redis
-    command: celery -A app.workers.celery_app beat --loglevel=info
-
   # React Frontend
   frontend:
     build:
       context: .
-      dockerfile: insightquant/frontend/Dockerfile
+      dockerfile: ./frontend/Dockerfile
       target: development
     container_name: insightquant_frontend
     restart: unless-stopped
@@ -109,7 +93,7 @@ services:
     ports:
       - "5173:5173"
     volumes:
-      - ./insightquant/frontend:/app
+      - ./frontend:/app
       - /app/node_modules
     depends_on:
       - backend
@@ -117,4 +101,3 @@ services:
 
 volumes:
   postgres_data:
-  backend_data:

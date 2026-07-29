@@ -1,0 +1,95 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "insightquant-backend"
+version = "0.1.0"
+description = "InsightQuant - Quantitative Research & Backtesting Backend"
+readme = "README.md"
+requires-python = ">=3.12"
+license = {text = "MIT"}
+authors = [
+    {name = "InsightQuant Team"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    # Web framework
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "python-multipart>=0.0.6",
+
+    # Database
+    "sqlalchemy[asyncio]>=2.0.0",
+    "asyncpg>=0.29.0",
+
+    # Data validation & settings
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "python-dotenv>=1.0.1",
+
+    # Task queue
+    "celery[redis]>=5.3.0",
+    "redis>=5.0.0",
+
+    # Data processing
+    "pandas>=2.1.0",
+    "numpy>=1.26.0",
+    "polars>=0.20.0",
+    "pyarrow>=15.0.0",
+    "PyYAML>=6.0.1",
+    "exchange-calendars>=4.5.0",
+
+    # Market data
+    "yfinance>=0.2.0",
+
+    # HTTP client
+    "httpx>=0.25.0",
+
+    # Utilities
+    "python-dateutil>=2.8.0",
+    "pytz>=2023.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.1.0",
+    "httpx>=0.25.0",
+    "ruff>=0.1.0",
+    "mypy>=1.7.0",
+    "black>=23.0.0",
+]
+
+[project.scripts]
+insightquant = "app.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*", "factors*", "strategies*", "backtest*", "data*", "utils*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM"]
+ignore = ["E501", "B008"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

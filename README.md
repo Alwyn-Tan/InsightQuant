@@ -1,292 +1,194 @@
-# InsightQuant - Full-Stack Quantitative Research Platform
+# InsightQuant
 
-A full-stack quantitative research and backtesting platform with a React + TypeScript frontend and Python FastAPI backend, containerized with Docker.
+InsightQuant is an early-stage platform for researching systematic investment ideas and simulating how those ideas would have behaved on historical market data. Its Python core loads market data, calculates factor signals, constructs portfolio weights, simulates rebalances, and reports return/risk metrics. FastAPI, Celery, PostgreSQL/TimescaleDB, Redis, and a React dashboard make that core available as a local application.
 
----
+This is research software, not a live-trading system. It does not send orders to a broker, and a positive backtest is not evidence that a strategy will work in the future.
 
-## What Was Implemented
+## In Plain English
 
-### 1. Core Quantitative Engine (COMPLETE)
+~~~text
+historical prices
+      |
+      v
+factor: a score for each asset, such as momentum or trend
+      |
+      v
+strategy: rules that turn scores into target portfolio weights
+      |
+      v
+backtest: replay the strategy over past dates with modeled costs
+      |
+      v
+metrics: return, risk, drawdown, and risk-adjusted performance
+~~~
 
-**Factors (15 total)**
-- Cross-sectional: Momentum, P/E, P/B, Dividend Yield, ROE, Debt-to-Equity, Earnings Stability
-- Time-series: Trend, Moving Average Crossover, Mean Reversion, RSI Reversion, Bollinger Reversion
-- Meta/Regime: Volatility Regime, Trend Regime, Macro Regime
-- Factor registry with get_factor() and list_factors()
+For example, a momentum factor scores stocks from past returns. A momentum strategy ranks those scores and allocates to the highest-ranked names. A backtest repeats this decision on a monthly schedule and shows the resulting simulated portfolio path.
 
-**Strategies (5 total)**
-- Single-factor: MomentumTilt, ValueTilt
-- Multi-factor: EqualWeight, RiskParity
-- Tactical: DefensiveRotation
-- Strategy registry with get_strategy() and list_strategies()
+## Should You Use It?
 
-**Backtest Engine**
-- Vectorized backtest with daily/weekly/monthly/quarterly rebalancing
-- Slippage models: Fixed, VolumeBased, NoSlippage
-- Fee models: FixedFee, PercentageFee, TieredFee
-- Comprehensive metrics: Sharpe, Sortino, Calmar, VaR, CVaR, Beta, Alpha, Information Ratio, Omega, Tail Ratio, Skewness, Kurtosis
-- Full metrics reporting with monthly returns tables and rolling metrics
+InsightQuant is useful if you want to:
 
-**Data Layer**
-- Yahoo Finance loader with universe support (SPY, QQQ, DIA, IWM)
-- File-based caching system
-- Synthetic data generation for testing
+- Learn the practical workflow of factor research, portfolio construction, and backtesting.
+- Prototype daily-frequency, US-equity-style strategies in Python.
+- Explore a small full-stack example of a quant research application.
+- Extend immutable data preparation, factors, strategies, reports, or UI views.
 
-### 2. Backend API (COMPLETE)
+It is not ready for live order routing, real capital, production investment decisions, regulatory reporting, or research requiring point-in-time fundamentals, historical index membership, realistic liquidity/capacity, and complete corporate-action treatment.
 
-**FastAPI Application**
-- Health check endpoint
-- CORS configured
-- Async SQLAlchemy with PostgreSQL
-- Complete Pydantic schemas for validation
-- Full CRUD for factors, strategies, backtests
-- Celery integration for async backtest execution
+Read the [implementation guide](docs/implementation.md) before adopting or extending the project. It records the architecture, development workflow, actual behavior, implementation gaps, and remediation priorities.
 
-**API Endpoints**
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | /api/health | Health check |
-| GET | /api/v1/factors | List database factors |
-| GET | /api/v1/factors/available | List factor implementations |
-| GET | /api/v1/factors/{id} | Get factor by ID |
-| POST | /api/v1/factors | Create factor |
-| DELETE | /api/v1/factors/{id} | Delete factor |
-| POST | /api/v1/factors/{name}/compute | Compute factor |
-| GET | /api/v1/strategies | List database strategies |
-| GET | /api/v1/strategies/available | List strategy implementations |
-| GET | /api/v1/strategies/{id} | Get strategy by ID |
-| POST | /api/v1/strategies | Create strategy |
-| DELETE | /api/v1/strategies/{id} | Delete strategy |
-| POST | /api/v1/strategies/{name}/backtest | Queue backtest |
-| GET | /api/v1/backtests | List backtests |
-| GET | /api/v1/backtests/{id} | Get backtest |
-| GET | /api/v1/backtests/{id}/metrics | Get metrics |
-| POST | /api/v1/backtests | Create backtest |
-| GET | /api/v1/backtests/tasks/{id}/status | Check task status |
-| GET | /api/v1/data/universe/{name} | Get universe constituents |
-| POST | /api/v1/data/load | Load market data |
-| GET | /api/v1/compliance/audit-log | Get audit log |
-| POST | /api/v1/compliance/audit-log | Create audit entry |
-| GET | /api/v1/compliance/reports | Get compliance report |
+## Included Capabilities
 
-### 3. Frontend (COMPLETE)
+- Immutable Yahoo Finance OHLCV preparation with raw and normalized artifacts.
+- v0.1 price-derived factor registry: momentum and trend only.
+- v0.1 strategy registry: equal-weight baseline, monthly momentum rotation, and trend-filtered momentum rotation.
+- Daily, weekly, monthly, and quarterly rebalance schedules.
+- Percentage transaction costs and fixed-basis-point slippage.
+- Portfolio-value, weights, trades, and return/risk metric reports.
+- FastAPI endpoints, application-managed schema migration, Celery task queue, and React dashboard.
 
-**React 18 + TypeScript + Vite**
-- TanStack Query for server state management
-- Zustand for client state (theme, user, API key, notifications)
-- Axios with request/response interceptors
-- Ant Design 5 with custom theme
+## Important Limitations
 
-**Components**
-- Dashboard: Real statistics from API, recent backtests, active strategies
-- FactorExplorer: Lists database factors and available implementations, compute button
-- StrategyBuilder: Form with strategy selection, universe, dates, capital; queues backtest
-- BacktestResults: Shows backtest info, performance metrics, parameters
-- ComplianceCenter: Audit log table, compliance report with period selector
+The included functionality is a prototype:
 
-**API Hooks (TanStack Query)**
-- useFactors, useAvailableFactors, useFactor, useComputeFactor
-- useStrategies, useAvailableStrategies, useStrategy, useQueueBacktest
-- useBacktests, useBacktest, useBacktestMetrics, useBacktestTaskStatus
-- useUniverse, useLoadData
-- useAuditLog, useCreateAuditLog, useComplianceReport
+- Fundamental, macro, quality, and regime factors are out of scope until point-in-time source data exists.
+- The configured static US ETF Core 10 universe creates survivorship bias in historical tests.
+- Signals are generated after the daily close and fill at the next available open. The engine has a fractional-share/cash ledger, but still lacks borrow, financing, taxes, capacity, and complete corporate-action/delisting handling.
+- The engine clips negative weights to zero, so nominal long/short strategies execute long-only.
+- API-created backtests persist their immutable dataset ID, parameters, task lifecycle, result metadata, and ledger artifacts.
+- Sector risk controls, factor neutralization, and authentication are out of scope for v0.1.
 
-### 4. Infrastructure (COMPLETE)
+Use the repository to learn and prototype. Independently validate any hypothesis with point-in-time data, explicit signal/execution timing, realistic costs, and out-of-sample testing.
 
-**Docker Compose**
-- PostgreSQL with TimescaleDB
-- Redis
-- FastAPI backend with hot reload
-- Celery worker
-- Celery beat (periodic tasks)
-- React frontend dev server
-- Nginx for production
+## Architecture
 
-**Database**
-- SQLAlchemy ORM models: Universe, UniverseConstituent, Factor, Strategy, BacktestRun, AuditLog
-- Alembic migrations (initial migration created)
-- Seed data script for universes, factors, strategies
+~~~text
+React UI --> FastAPI API --> PostgreSQL metadata
+                 |
+                 +--> Redis --> Celery worker --> research engine
+                                               |
+yfinance --> immutable preparation --> factors --> strategies --> backtest --> metrics
+~~~
 
-**Security**
-- API key generation and hashing
-- API key verification (in-memory for dev, ready for DB integration)
-- get_current_user dependency for all protected routes
+The engine is deliberately separate from the web application. The Python packages under backend/data, backend/factors, backend/strategies, and backend/backtest can be used from a research script without FastAPI or a database. Backend/app and frontend provide persistence, asynchronous orchestration, and a user interface around the engine.
 
-**Utilities**
-- TradingCalendar: NYSE holidays, trading day checking, rebalancing date generation
-- UniverseManager: Database loading, hardcoded fallback universes
+| Component | Purpose | Location |
+| --- | --- | --- |
+| Data | Prepare and verify immutable market-data snapshots | backend/data |
+| Factors | Calculate asset-level signals | backend/factors |
+| Strategies | Convert signals/history into target weights | backend/strategies |
+| Backtest | Simulate rebalances, costs, value, and metrics | backend/backtest |
+| Application | HTTP API, persistence, and background tasks | backend/app |
+| Frontend | Dashboard and research workflow views | frontend/src |
 
-### 5. Tests (COMPLETE)
+## Run It Locally
 
-**Backend Tests**
-- test_factors.py: Tests for all 15 factors + registry
-- test_strategies.py: Tests for all 5 strategies + registry
-- test_backtest.py: Tests for engine, slippage, fees, returns metrics, risk metrics, reporting
-- test_utils.py: Tests for calendar and universe manager
-- test_api.py: Integration tests for all API endpoints
+### Prerequisites
 
-**Frontend Tests**
-- Placeholder test file (ready for React Testing Library)
+- Python 3.12
+- Node.js 18+ and npm
+- PostgreSQL and Redis, or Docker Compose to provide them
+- Internet access for Yahoo Finance
 
-**Configuration**
-- pytest.ini with asyncio mode, markers for slow/integration/unit tests
-- conftest.py with fixtures for sample OHLCV data and prices
+Copy .env.example to .env and adjust settings as needed. Defaults expect PostgreSQL at localhost:5433 and Redis at localhost:6379.
 
----
+### Backend API
 
-## What You Need to Decide
+~~~bash
+cd backend
+python -m scripts.migrate_database
+python -m scripts.seed_data
+uvicorn app.main:app --reload
+~~~
 
-### 1. Data Sources (IMPORTANT)
-The current implementation uses Yahoo Finance (free) with hardcoded universe constituents. For production research:
-- **Option A**: Keep Yahoo Finance (free, limited history, survivorship bias)
-- **Option B**: Upgrade to Bloomberg Terminal / Refinitiv Eikon (expensive, professional)
-- **Option C**: Use Polygon.io or Alpaca Markets (API-based, moderate cost)
-- **Option D**: Use Quandl/NASDAQ Data Link (good for fundamentals)
+### Background Worker
 
-**My recommendation**: Start with Yahoo Finance for prototyping, then upgrade to Polygon.io ($49/month) for production-quality data.
+In a second terminal:
 
-### 2. Real vs. Synthetic Data
-- Factors currently use proxies (e.g., price stability as proxy for dividend yield) because we don't have fundamental data
-- For real research, you need: earnings data, book values, debt/equity ratios, actual dividends
-- **Decision**: Which data provider will you use for fundamentals?
+~~~bash
+cd /path/to/InsightQuant/backend
+celery -A app.workers.celery_app worker --loglevel=info
+~~~
 
-### 3. Deployment Strategy
-- Current: Docker Compose for local development
-- **Options**:
-  - Self-hosted VPS (DigitalOcean, Linode) - $20-50/month
-  - AWS/GCP/Azure with managed PostgreSQL - $100-300/month
-  - Railway/Render/Fly.io (easy PaaS) - $50-150/month
+### Frontend
 
-### 4. Authentication & Authorization
-- Current: Simple API key (development mode)
-- **Options**:
-  - JWT tokens with user registration
-  - OAuth (Google, GitHub)
-  - API keys only (simpler, good for personal use)
+In a third terminal:
 
-### 5. Factor Neutralization
-- The `neutralize()` method in `Factor` base class is a stub
-- **Decision**: Do you want market-neutral, sector-neutral, or beta-neutral factors?
-- This requires sector mappings and market data
+~~~bash
+cd frontend
+npm ci
+npm run dev
+~~~
 
-### 6. Strategy Parameters
-- Current strategies have sensible defaults
-- **Decision**: Do you want a UI for parameter optimization (grid search, walk-forward)?
-- This is a significant feature that would add weeks of work
+- UI: http://localhost:5173
+- API health: http://localhost:8000/api/health
+- Development API docs: http://localhost:8000/api/docs
 
-### 7. Compliance Rules
-- Current compliance is basic audit logging
-- **Decision**: What specific rules do you need?
-  - Position limits per asset?
-  - Sector exposure caps?
-  - Turnover budgets?
-  - Risk limits (VaR, CVaR)?
+### Docker Compose
 
----
+~~~bash
+docker compose up --build
+~~~
 
-## How to Start Using It
+The backend and worker containers mount `./backend` at `/app`; configuration and immutable datasets are mounted separately at `/config` and `/data`.
 
-### 1. Start the Infrastructure
-```bash
-cd /Users/tanshixiang/VSCodeProjects/InsightQuant
-docker-compose up --build
-```
+## Direct Python Example
 
-### 2. Run Database Migrations
-```bash
-docker-compose exec backend alembic upgrade head
-```
+~~~python
+from data.service import DataService
+from strategies.registry import StrategyRegistry
+from backtest.engine import VectorizedBacktest
 
-### 3. Seed the Database
-```bash
-docker-compose exec backend python scripts/seed_data.py
-```
+prices = DataService().load_dataset("us_etf_daily_<dataset-id>")
+strategy = StrategyRegistry.get_strategy("momentum_rotation")
+results = VectorizedBacktest(
+    prices=prices,
+    strategy=strategy,
+    rebalancing="monthly",
+    initial_capital=1_000_000,
+).run()
 
-### 4. Access the Application
-- Frontend: http://localhost:5173
-- API Docs: http://localhost:8000/api/docs
-- Backend: http://localhost:8000
+print(results["metrics"])
+~~~
 
-### 5. Run a Backtest
-1. Go to Strategy Builder
-2. Select "momentum_tilt" strategy
-3. Select "SPY" universe
-4. Set dates (e.g., 2020-01-01 to 2023-12-31)
-5. Click "Run Backtest"
-6. Check Dashboard for results
+Run this from `backend/`. Record the immutable dataset ID, code revision, parameters, rebalance schedule, fees, and slippage with every result.
 
-### 6. Run Tests
-```bash
-# Backend tests
-cd insightquant/backend
+## Repository Map
+
+~~~text
+backend/
+  app/           FastAPI routes, database services, Celery tasks
+  data/          Immutable market-data preparation and catalog
+  factors/       Factor contract, implementations, registry
+  strategies/    Strategy contract, implementations, registry
+  backtest/      Simulation engine, execution models, metrics
+  scripts/       Database setup, migration, and maintenance commands
+frontend/        React + TypeScript + Vite client
+tests/           Synthetic fixtures and Python/API tests
+docs/            Guides, technical audit, and architecture decisions
+~~~
+
+## Documentation
+
+- [v0.1 user manual](docs/V0.1_USER_MANUAL.md)
+- [v0.1 build status and remaining release gates](docs/V0.1_TODO.md)
+- [Implementation guide](docs/implementation.md)
+- [Data contract and provenance](docs/DATA.md)
+- [Factors](docs/FACTORS.md)
+- [Strategies](docs/STRATEGIES.md)
+- [Backtesting and metrics](docs/BACKTESTING.md)
+- [API and persistence](docs/API.md)
+- [Architecture decision records](docs/adr/README.md)
+
+## Test and Build
+
+~~~bash
+source ~/.bash_profile
+conda activate analyse
 pytest
 
-# Frontend tests
-cd insightquant/frontend
-npm test
-```
+cd frontend
+npm run build
+~~~
 
----
-
-## Architecture Overview
-
-```
-Frontend (React 18 + TypeScript + Vite)
-  - TanStack Query hooks -> API calls
-  - Zustand stores -> local state
-  - Ant Design components -> UI
-  - Recharts -> charts (ready for equity curves)
-
-Backend (Python 3.12 + FastAPI)
-  - API routes -> Services -> Database
-  - Celery workers -> Async backtests
-  - Factors/Strategies/Backtest -> Pure Python
-
-Database
-  - PostgreSQL + TimescaleDB -> Time-series data
-  - Redis -> Cache + Celery broker
-```
-
----
-
-## File Count
-- 64 Python files (backend engine, API, services, tests)
-- 17 TypeScript files (frontend components, hooks, stores)
-- 81 total source files
-
-## Estimated Completion: 85%
-
-**What's fully working:**
-- All factor computations
-- All strategy weight generation
-- Backtest engine with metrics
-- Full API with database integration
-- Frontend with real API calls
-- Docker orchestration
-- Test suite
-
-**What needs your decisions:**
-- Data provider (Yahoo Finance vs. paid)
-- Real fundamental data integration
-- Deployment target
-- Authentication method
-- Compliance rules specifics
-- Parameter optimization UI
-
-**What would be nice to have:**
-- Equity curve charts in frontend
-- Factor correlation analysis
-- Strategy comparison tools
-- Live paper trading
-- Performance attribution
-
----
-
-## Next Steps (Your Choice)
-
-1. **Immediate**: Start the app with `docker-compose up` and run a backtest
-2. **Short-term**: Connect real data (decide on provider)
-3. **Medium-term**: Add charts and visualizations
-4. **Long-term**: Paper trading and live execution
-
-The project is ready for you to start researching and testing strategies. All the core quantitative infrastructure is in place.
+The current tests use synthetic data and mainly verify calculation shapes, registries, and basic API behavior. They do not prove factor efficacy, eliminate look-ahead bias, or establish investability.

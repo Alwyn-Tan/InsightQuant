@@ -1,0 +1,35 @@
+# Static, US-listed ETF research universe.
+#
+# This is not historical index membership and therefore carries survivorship
+# bias. It is intentionally a narrow, reproducible research universe.
+universe_id: us_etf
+version: "0.1"
+dataset_profile_id: us_etf_core_10_daily
+display_name: US ETF Core 10
+asset_class: us_listed_etf
+currency: USD
+frequency: 1d
+membership_policy: static
+research_start: "2007-01-01"
+price_adjustment_policy: provider_adjusted_research_prices
+instruments:
+  - instrument_id: SPY
+    label: US large-cap equity
+  - instrument_id: QQQ
+    label: US growth equity
+  - instrument_id: IWM
+    label: US small-cap equity
+  - instrument_id: EFA
+    label: Developed markets ex-US equity
+  - instrument_id: EEM
+    label: Emerging-markets equity
+  - instrument_id: IEF
+    label: Intermediate US Treasuries
+  - instrument_id: TLT
+    label: Long-duration US Treasuries
+  - instrument_id: GLD
+    label: Gold
+  - instrument_id: DBC
+    label: Broad commodities
+  - instrument_id: VNQ
+    label: US real estate
